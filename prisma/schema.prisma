@@ -1,0 +1,164 @@
+// BEM FSM Backend - Prisma Schema
+// Sesuai ERD: bidang_biro, anggota, proker, post_acara, agenda, instapost
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUM TYPES
+// ============================================
+
+enum TipeBidangBiro {
+  BIDANG
+  BIRO
+}
+
+enum StatusProker {
+  BELUM_MULAI
+  BERJALAN
+  SELESAI
+}
+
+enum StatusPostAcara {
+  DRAFT
+  PUBLISHED
+}
+
+enum StatusAgenda {
+  UPCOMING
+  ONGOING
+  DONE
+  CANCELLED
+}
+
+enum RoleAdmin {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum CategoryInstapost {
+  KEGIATAN
+  INFORMASI
+  PENGUMUMAN
+  PRESTASI
+  LAINNYA
+}
+
+// ============================================
+// MODELS
+// ============================================
+
+model Admin {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String
+  nama      String
+  role      RoleAdmin @default(ADMIN)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("admin")
+}
+
+model BidangBiro {
+  id        Int            @id @default(autoincrement())
+  nama      String         @db.VarChar(255)
+  slug      String         @unique @db.VarChar(255)
+  deskripsi String?        @db.Text
+  fotoCover String?        @map("foto_cover") @db.VarChar(500)
+  tipe      TipeBidangBiro
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  anggota Anggota[]
+  proker  Proker[]
+
+  @@map("bidang_biro")
+}
+
+model Anggota {
+  id           Int        @id @default(autoincrement())
+  bidangBiroId Int        @map("bidang_biro_id")
+  nama         String     @db.VarChar(255)
+  foto         String?    @db.VarChar(500)
+  jabatan      String?    @db.VarChar(255)
+  angkatan     String?    @db.VarChar(10)
+  linkedin     String?    @db.VarChar(500)
+  createdAt    DateTime   @default(now()) @map("created_at")
+
+  bidangBiro BidangBiro  @relation(fields: [bidangBiroId], references: [id], onDelete: Cascade)
+  postAcara  PostAcara[]
+
+  @@map("anggota")
+}
+
+model Proker {
+  id             Int          @id @default(autoincrement())
+  bidangBiroId   Int          @map("bidang_biro_id")
+  nama           String       @db.VarChar(255)
+  deskripsi      String?      @db.Text
+  tanggalMulai   DateTime?    @map("tanggal_mulai") @db.Date
+  tanggalSelesai DateTime?    @map("tanggal_selesai") @db.Date
+  status         StatusProker @default(BELUM_MULAI)
+  foto           String?      @db.VarChar(500)
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  bidangBiro BidangBiro  @relation(fields: [bidangBiroId], references: [id], onDelete: Cascade)
+  postAcara  PostAcara[]
+  agenda     Agenda[]
+  instapost  Instapost[]
+
+  @@map("proker")
+}
+
+model PostAcara {
+  id          Int             @id @default(autoincrement())
+  prokerId    Int             @map("proker_id")
+  anggotaId   Int             @map("anggota_id")
+  judul       String          @db.VarChar(255)
+  slug        String          @unique @db.VarChar(255)
+  konten      String?         @db.Text
+  thumbnail   String?         @db.VarChar(500)
+  status      StatusPostAcara @default(DRAFT)
+  publishedAt DateTime?       @map("published_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  proker  Proker  @relation(fields: [prokerId], references: [id], onDelete: Cascade)
+  anggota Anggota @relation(fields: [anggotaId], references: [id], onDelete: Cascade)
+
+  @@map("post_acara")
+}
+
+model Agenda {
+  id          Int          @id @default(autoincrement())
+  prokerId    Int          @map("proker_id")
+  judul       String       @db.VarChar(255)
+  deskripsi   String?      @db.Text
+  waktuMulai  DateTime     @map("waktu_mulai")
+  waktuSelesai DateTime    @map("waktu_selesai")
+  lokasi      String?      @db.VarChar(255)
+  status      StatusAgenda @default(UPCOMING)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  proker Proker @relation(fields: [prokerId], references: [id], onDelete: Cascade)
+
+  @@map("agenda")
+}
+
+model Instapost {
+  id            Int       @id @default(autoincrement())
+  prokerId      Int                @map("proker_id")
+  caption       String?            @db.Text
+  gambarUrl     String             @map("gambar_url") @db.VarChar(500)
+  linkInstagram String?            @map("link_instagram") @db.VarChar(500)
+  category      CategoryInstapost  @default(LAINNYA)
+  tanggalPost   DateTime?          @map("tanggal_post")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  proker Proker @relation(fields: [prokerId], references: [id], onDelete: Cascade)
+
+  @@map("instapost")
+}
